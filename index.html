@@ -1,1 +1,541 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Private, modern Wi-Fi QR generator and decoder.">
+  <title>Wi-Fi QR Suite — Neo Matrix Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      color-scheme:dark;
+      --bg:#050a12;--surface:#0b1422;--surface2:#101d2e;--surface3:#14243a;
+      --text:#e8f4ff;--muted:#9bb0c7;--line:rgba(114,184,255,.18);
+      --accent:#53f5a5;--accent2:#36c9ff;--danger:#ff657a;--warn:#ffd36e;
+      --shadow:0 22px 70px rgba(0,0,0,.42);--glow:0 0 28px rgba(83,245,165,.14);
+      --radius:22px;
+    }
+    body.red{
+      --accent:#ff5364;--accent2:#ff9a75;--line:rgba(255,83,100,.22);
+      --glow:0 0 28px rgba(255,83,100,.15);
+    }
+    body.blue{
+      --accent:#6aa9ff;--accent2:#b18cff;--line:rgba(106,169,255,.22);
+      --glow:0 0 28px rgba(106,169,255,.16);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;min-height:100vh;color:var(--text);
+      background:radial-gradient(900px 650px at 8% 0%,rgba(48,196,255,.12),transparent 60%),
+      radial-gradient(800px 600px at 100% 10%,rgba(83,245,165,.10),transparent 60%),var(--bg);
+      font-family:"Hind Siliguri",system-ui,sans-serif;overflow-x:hidden;
+    }
+    button,input,select{font:inherit}
+    button{touch-action:manipulation}
+    #matrix{position:fixed;inset:0;width:100%;height:100%;z-index:-2;opacity:.25;pointer-events:none}
+    .veil{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(3,8,15,.08),rgba(3,8,15,.72))}
+    .shell{width:min(1180px,100%);margin:auto;padding:24px 16px 40px}
+    .app{border:1px solid var(--line);border-radius:28px;background:linear-gradient(145deg,rgba(13,25,42,.94),rgba(6,13,23,.94));box-shadow:var(--shadow),var(--glow);backdrop-filter:blur(16px);overflow:hidden}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+    .identity{display:flex;align-items:center;gap:14px;min-width:0}
+    .avatar{width:58px;height:58px;border-radius:18px;object-fit:cover;border:1px solid var(--line);box-shadow:var(--glow);background:var(--surface3)}
+    .owner{min-width:0}
+    .owner h1{font-size:clamp(17px,3vw,23px);margin:0;line-height:1.25;letter-spacing:.2px}
+    .owner p{font-size:13px;color:var(--muted);margin:5px 0 0;line-height:1.45}
+    .brand{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--surface2);border-radius:14px;padding:10px 13px;font:12px "Share Tech Mono",monospace;color:var(--accent2);white-space:nowrap}
+    .brand-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+    .toolbar{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
+    .tabs,.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .tab,.tool,.btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:var(--text);border-radius:13px;padding:10px 14px;cursor:pointer;transition:.2s ease;font-size:13px}
+    .tab:hover,.tool:hover,.btn:hover{transform:translateY(-1px);border-color:var(--accent);box-shadow:var(--glow)}
+    .tab.active,.btn.primary{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),rgba(255,255,255,.035));border-color:color-mix(in srgb,var(--accent) 65%,transparent);color:var(--text)}
+    .content{padding:18px}
+    .view{display:none}.view.active{display:block;animation:fadeIn .3s ease}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+    .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:16px}
+    .panel{min-width:0;border:1px solid var(--line);border-radius:21px;padding:18px;background:linear-gradient(155deg,rgba(18,34,54,.76),rgba(7,15,26,.78));box-shadow:0 10px 28px rgba(0,0,0,.14)}
+    .panel h2{font-size:17px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 14px}
+    .field{margin:13px 0}.field label,.field-label{display:block;color:#c6d8eb;font-size:13px;margin:0 0 7px}
+    input,select{width:100%;min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:#07111e;color:var(--text);outline:none}
+    input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+    input::placeholder{color:#71869d}
+    input:disabled{opacity:.45}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .password-wrap{display:flex;gap:8px}.password-wrap input{flex:1}
+    .password-wrap button{flex:0 0 auto}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+    .btn{padding:10px 13px}.btn.primary{font-weight:600}.btn.danger{border-color:rgba(255,101,122,.35);color:#ffb6c0}.btn.warn{border-color:rgba(255,211,110,.35);color:#ffe2a1}
+    .hint{font-size:12px;color:var(--muted);line-height:1.65;margin-top:12px}
+    .status{display:none;margin-top:13px;padding:11px 13px;border-radius:13px;border:1px solid rgba(54,201,255,.25);background:rgba(54,201,255,.07);color:#aeeaff;font-size:13px;line-height:1.5;white-space:pre-line}
+    .status.bad{border-color:rgba(255,101,122,.35);background:rgba(255,101,122,.08);color:#ffc0c9}
+    .preview{min-height:300px;border-radius:17px;background:#fff;display:flex;align-items:center;justify-content:center;padding:18px;position:relative;overflow:hidden}
+    .preview img{display:block;width:min(100%,340px);height:auto;max-height:390px;object-fit:contain;position:relative;z-index:1}
+    .placeholder{color:#526273;text-align:center;font:13px "Share Tech Mono",monospace;line-height:1.8}
+    .codebox{border:1px solid var(--line);background:rgba(0,0,0,.2);border-radius:13px;padding:12px;word-break:break-all;white-space:pre-wrap;font:12px/1.6 "Share Tech Mono",monospace;color:#d5e9fa;min-height:46px}
+    .section-title{font-size:13px;color:var(--muted);margin:15px 0 7px}
+    .kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px;align-items:center;margin:9px 0}
+    .kv .key{font-size:12px;color:var(--muted)}.kv .value{padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:rgba(0,0,0,.18);overflow-wrap:anywhere;font-size:13px}
+    .camera-box{background:#02070d;border-radius:16px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .camera-box video,.camera-box img{width:100%;max-height:360px;object-fit:contain;display:block}
+    .camera-box video{display:none}
+    .history{display:grid;gap:9px;margin-top:10px}
+    .history-item{border:1px solid var(--line);background:rgba(0,0,0,.16);border-radius:14px;padding:12px}
+    .history-head{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+    .history-time{color:var(--muted);font-size:11px;margin-top:3px}
+    .history-raw{font:11px/1.5 "Share Tech Mono",monospace;color:#b8cce0;overflow-wrap:anywhere;margin:9px 0}
+    .history-actions{display:flex;gap:7px;flex-wrap:wrap}
+    .mini{font-size:11px;padding:7px 10px;border-radius:10px}
+    .privacy{border:1px solid rgba(255,211,110,.24);background:rgba(255,211,110,.055);color:#ffe4a8;border-radius:13px;padding:11px 13px;font-size:12px;line-height:1.6;margin-top:13px}
+    .footer{padding:15px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+    .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.78)}
+    .modal.show{display:flex}.modal-card{width:min(520px,100%);background:#0b1727;border:1px solid var(--line);border-radius:22px;padding:17px;box-shadow:var(--shadow)}
+    .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px}.modal-head h3{font-size:16px;margin:0}
+    .modal-qr{background:white;border-radius:15px;padding:15px;display:flex;justify-content:center}.modal-qr img{width:100%;max-width:340px;height:auto}
+    .switchline{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;margin-top:12px}.switchline input{width:auto;accent-color:var(--accent)}
+    @media(max-width:820px){.layout{grid-template-columns:1fr}.content{padding:12px}.panel{padding:15px}}
+    @media(max-width:520px){.shell{padding:10px 8px 25px}.app{border-radius:20px}.topbar{padding:15px}.avatar{width:48px;height:48px;border-radius:15px}.brand{font-size:10px}.toolbar{padding:12px}.tabs{width:100%}.tab{flex:1;padding:10px 8px}.tools{width:100%}.tools .tool{flex:1}.two{grid-template-columns:1fr}.preview{min-height:245px}.kv{grid-template-columns:85px minmax(0,1fr)}.actions .btn{flex:1 1 auto}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+    @media print{body{background:#fff!important;color:#111!important}#matrix,.veil,.toolbar,.actions,.modal,.footer .no-print{display:none!important}.shell{padding:0}.app,.panel{background:#fff!important;box-shadow:none!important;border:1px solid #ccc!important;color:#111!important}.content{padding:0}.layout{grid-template-columns:1fr 1fr}.sub,.hint,.section-title,.kv .key{color:#333!important}.codebox,.kv .value{background:#fff!important;color:#111!important;border-color:#ccc!important}.view{display:block!important}.preview{min-height:200px}}
+  </style>
+</head>
+<body>
+  <canvas id="matrix" aria-hidden="true"></canvas><div class="veil"></div>
+  <main class="shell">
+    <div class="app" id="reportCard">
+      <header class="topbar">
+        <div class="identity">
+          <img class="avatar" id="ownerImg" src="https://i.imgur.com/4M34hi2.png" alt="Developer profile">
+          <div class="owner">
+            <h1 id="ownerName">Md Rifat Islam • Developer</h1>
+            <p id="ownerRole">Web Developer • Matrix UI • QR Tools • HTML / CSS / JavaScript</p>
+          </div>
+        </div>
+        <div class="brand"><span class="brand-dot"></span> WI-FI QR SUITE / NEO MATRIX</div>
+      </header>
 
+      <nav class="toolbar" aria-label="Main navigation">
+        <div class="tabs">
+          <button class="tab active" id="tabGen" type="button">⌁ Generate QR</button>
+          <button class="tab" id="tabDec" type="button">⌕ Decode QR</button>
+        </div>
+        <div class="tools">
+          <button class="tool" id="themeBtn" type="button">◉ Theme: Green</button>
+          <button class="tool" id="printBtn" type="button">▤ Print / PDF</button>
+        </div>
+      </nav>
+
+      <div class="content">
+        <section class="view active" id="viewGen">
+          <div class="layout">
+            <section class="panel">
+              <h2>Wi-Fi QR Generator</h2>
+              <p class="sub">আপনার Wi-Fi তথ্য দিয়ে QR তৈরি করুন। QR কোড তৈরি হবে এই ব্রাউজারেই—Wi-Fi পাসওয়ার্ড QR তৈরির API-তে পাঠানো হবে না।</p>
+              <div class="field"><label for="g_ssid">Wi-Fi নাম (SSID)</label><input id="g_ssid" autocomplete="off" placeholder="যেমন: My Home WiFi" maxlength="128"></div>
+              <div class="two">
+                <div class="field"><label for="g_auth">Security</label><select id="g_auth"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></div>
+                <div class="field"><label for="g_hidden">Hidden Network?</label><select id="g_hidden"><option value="false">না</option><option value="true">হ্যাঁ</option></select></div>
+              </div>
+              <div class="field"><label for="g_pass">Wi-Fi Password</label><div class="password-wrap"><input id="g_pass" type="password" autocomplete="new-password" placeholder="পাসওয়ার্ড লিখুন" maxlength="256"><button class="btn" id="togglePass" type="button">Show</button></div></div>
+              <div class="actions">
+                <button class="btn primary" id="g_gen" type="button">✦ Generate QR</button>
+                <button class="btn" id="g_download" type="button">↓ Download PNG</button>
+                <button class="btn" id="g_copy" type="button">Copy Wi-Fi Text</button>
+                <button class="btn danger" id="g_clear" type="button">Clear</button>
+              </div>
+              <div class="hint">টিপস: QR তৈরি হওয়ার পর PNG ডাউনলোড করে প্রিন্ট বা অন্য ডিভাইসে স্ক্যান করতে পারবেন। PDF করতে Print / PDF → Save as PDF নির্বাচন করুন।</div>
+              <div class="status" id="g_status" role="status"></div>
+            </section>
+            <section class="panel">
+              <h2>QR Preview</h2><p class="sub">স্ক্যান করার উপযোগী হাই-কনট্রাস্ট QR প্রিভিউ।</p>
+              <div class="preview"><div class="placeholder" id="g_placeholder">WAITING FOR INPUT<br>GENERATE YOUR WI-FI QR</div><img id="g_qr" alt="Generated Wi-Fi QR code" hidden></div>
+              <div class="section-title">QR-এর Wi-Fi payload</div><div class="codebox" id="g_wifitext">WIFI:...</div>
+              <div class="privacy">🔒 Privacy: QR payload এই পেজে তৈরি হয়। তবে QR-এ আপনার Wi-Fi পাসওয়ার্ড থাকে—QR ছবি বা টেক্সট অপরিচিত কারও সঙ্গে শেয়ার করবেন না।</div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="viewDec">
+          <div class="layout">
+            <section class="panel">
+              <h2>Wi-Fi QR Decoder</h2>
+              <p class="sub">নিজের বা অনুমতি থাকা নেটওয়ার্কের QR ছবি আপলোড করুন অথবা ক্যামেরা দিয়ে স্ক্যান করুন।</p>
+              <div class="field"><label for="d_file">Option A — QR Image Upload</label><input id="d_file" type="file" accept="image/*"></div>
+              <div class="actions">
+                <button class="btn primary" id="d_decode" type="button">Decode Image</button>
+                <button class="btn warn" id="d_camStart" type="button">◎ Open Camera</button>
+                <button class="btn" id="d_camStop" type="button" hidden>Stop Camera</button>
+                <button class="btn primary" id="d_autoConnect" type="button">Show Connect QR</button>
+                <button class="btn danger" id="d_clear" type="button">Clear</button>
+              </div>
+              <div class="status" id="d_status" role="status"></div>
+              <div class="section-title">Decoded Raw Text</div><div class="codebox" id="d_raw">—</div>
+              <div class="section-title">Wi-Fi Details</div>
+              <div class="kv"><div class="key">SSID</div><div class="value" id="d_ssid">—</div></div>
+              <div class="kv"><div class="key">Password</div><div class="value" id="d_pass">—</div></div>
+              <div class="kv"><div class="key">Security</div><div class="value" id="d_sec">—</div></div>
+              <div class="kv"><div class="key">Hidden</div><div class="value" id="d_hidden">—</div></div>
+              <div class="actions">
+                <button class="btn" id="d_copyRaw" type="button">Copy Raw</button>
+                <button class="btn" id="d_copyWifi" type="button">Copy Wi-Fi String</button>
+                <button class="btn" id="d_txt" type="button">Download TXT</button>
+                <button class="btn" id="d_png" type="button">Download PNG Report</button>
+                <button class="btn" id="d_exportHistory" type="button">Export History</button>
+                <button class="btn" id="d_exportJson" type="button">Export JSON</button>
+                <button class="btn danger" id="d_clearHistory" type="button">Clear History</button>
+              </div>
+              <label class="switchline"><input type="checkbox" id="saveHistory" checked> এই ব্রাউজারে decoded history সংরক্ষণ করুন</label>
+              <div class="privacy">⚠️ History চালু থাকলে decoded SSID ও password আপনার ডিভাইসের browser localStorage-এ সেভ হতে পারে। শেয়ারড ডিভাইসে History বন্ধ রাখুন এবং প্রয়োজন হলে Clear History চাপুন।</div>
+              <div class="section-title">Recent History (সর্বোচ্চ ৪০টি)</div><div class="history" id="d_history"></div>
+            </section>
+            <section class="panel">
+              <h2>Scanner Preview</h2><p class="sub">Upload করা ছবি অথবা লাইভ ক্যামেরা এখানে দেখা যাবে।</p>
+              <div class="camera-box"><div class="placeholder" id="d_previewPlaceholder">IMAGE / CAMERA PREVIEW</div><img id="d_previewImg" alt="Uploaded QR preview" hidden><video id="d_video" playsinline muted></video></div>
+              <div class="section-title">Parsed JSON</div><div class="codebox" id="d_json">{}</div>
+              <div class="section-title">Manual Connect Guide</div><div class="codebox">Android: Settings → Wi-Fi → Add / Scan QR → Scan the QR<br>iPhone: Camera → Scan QR → Join Network</div>
+              <p class="hint">“Show Connect QR” শুধু QR দেখায়। ওয়েবসাইট সরাসরি Wi-Fi-তে যুক্ত করতে পারে না; আপনার ফোনের Wi-Fi স্ক্যানার বা Settings ব্যবহার করুন। ক্যামেরা চালাতে HTTPS বা localhost এবং Camera permission প্রয়োজন।</p>
+            </section>
+          </div>
+        </section>
+      </div>
+      <footer class="footer"><span>Wi-Fi QR Suite • Neo Matrix Edition</span><span>Client-side QR tools • Mobile responsive</span><span class="no-print">Use only with network owner permission.</span></footer>
+    </div>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head"><div><h3 id="modalTitle">Wi-Fi Connect QR</h3><div class="hint">ফোনের Wi-Fi QR scanner দিয়ে স্ক্যান করুন।</div></div><button class="btn" id="closeModal" type="button">Close ✕</button></div>
+      <div class="modal-qr"><img id="connectQr" alt="Wi-Fi connection QR"></div>
+      <div class="actions"><button class="btn" id="copyFromModal" type="button">Copy Wi-Fi Text</button></div>
+    </div>
+  </div>
+
+  <canvas id="work" hidden></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script>
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const LS_KEY = "wifi_qr_history_v2";
+  let lastDecoded = null, cameraStream = null, cameraLoopRAF = null, generatedWifi = "";
+
+  /* Animated Matrix background — pauses when the tab is hidden. */
+  (() => {
+    const canvas=$("matrix"),ctx=canvas.getContext("2d");
+    const chars="アァカサタナハマヤャラワン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const size=16;let drops=[],raf=0;
+    function resize(){
+      const dpr=Math.min(2,window.devicePixelRatio||1);
+      canvas.width=Math.floor(innerWidth*dpr);canvas.height=Math.floor(innerHeight*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      drops=Array(Math.max(1,Math.floor(innerWidth/size))).fill(1);
+    }
+    function draw(){
+      ctx.fillStyle="rgba(3,8,15,.12)";ctx.fillRect(0,0,innerWidth,innerHeight);
+      const red=document.body.classList.contains("red");
+      const color=red?"rgba(255,83,100,.75)":"rgba(83,245,165,.72)";
+      ctx.font=size+'px "Share Tech Mono",monospace';
+      drops.forEach((y,i)=>{
+        ctx.fillStyle=Math.random()>.97?"rgba(90,205,255,.9)":color;
+        ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*size,y*size);
+        if(y*size>innerHeight&&Math.random()>.975)drops[i]=0;
+        drops[i]++;
+      });
+      if(!document.hidden)raf=requestAnimationFrame(draw);
+    }
+    addEventListener("resize",resize);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(raf);else draw()});
+    resize();draw();
+  })();
+
+  function status(id,message,bad=false){
+    const el=$(id);el.textContent=message;el.classList.toggle("bad",bad);el.style.display="block";
+  }
+  function clearStatus(id){$(id).style.display="none";}
+  async function copyText(value){
+    try{await navigator.clipboard.writeText(value);}
+    catch{
+      const t=document.createElement("textarea");t.value=value;t.style.position="fixed";t.style.opacity="0";
+      document.body.appendChild(t);t.select();
+      if(!document.execCommand("copy"))throw new Error("Clipboard permission denied");
+      t.remove();
+    }
+  }
+  function downloadBlob(name,blob){
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  function downloadText(name,text){
+    downloadBlob(name,new Blob([text],{type:"text/plain;charset=utf-8"}));
+  }
+  function stamp(){return new Date().toLocaleString();}
+  function escapeWifiValue(value){return String(value).replace(/([\\;,:"])/g,"\\$1");}
+  function buildWifiString(){
+    const ssid=$("g_ssid").value.trim(),auth=$("g_auth").value,hidden=$("g_hidden").value==="true";
+    let pass=$("g_pass").value;
+    if(!ssid)throw new Error("Wi-Fi SSID লিখুন।");
+    if(auth!=="nopass"&&!pass)throw new Error("Password লিখুন অথবা Open security নির্বাচন করুন।");
+    if(auth==="nopass")pass="";
+    return `WIFI:T:${auth};S:${escapeWifiValue(ssid)};P:${escapeWifiValue(pass)};${hidden?"H:true;":""};`;
+  }
+  async function makeQr(text,target,size=520){
+    if(!window.QRCode)throw new Error("QR library load হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে পেজ reload করুন।");
+    const dataUrl=await QRCode.toDataURL(text,{width:size,margin:3,errorCorrectionLevel:"H",color:{dark:"#07111f",light:"#ffffff"}});
+    $(target).src=dataUrl;
+    $(target).hidden=false;
+    return dataUrl;
+  }
+  async function generate(){
+    try{
+      clearStatus("g_status");
+      generatedWifi=buildWifiString();
+      await makeQr(generatedWifi,"g_qr",640);
+      $("g_placeholder").hidden=true;
+      $("g_wifitext").textContent=generatedWifi;
+      status("g_status","QR সফলভাবে তৈরি হয়েছে। এটি এই ব্রাউজারেই generate হয়েছে।");
+    }catch(e){status("g_status",e.message||"QR তৈরি করা যায়নি।",true);}
+  }
+  $("g_gen").addEventListener("click",generate);
+  ["g_ssid","g_pass"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")generate()}));
+  $("g_auth").addEventListener("change",()=>{
+    const open=$("g_auth").value==="nopass";$("g_pass").disabled=open;
+    if(open)$("g_pass").value="";
+  });
+  $("togglePass").addEventListener("click",()=>{
+    const p=$("g_pass"),show=p.type==="password";p.type=show?"text":"password";$("togglePass").textContent=show?"Hide":"Show";
+  });
+  $("g_download").addEventListener("click",()=>{
+    const img=$("g_qr");if(img.hidden||!img.src){status("g_status","আগে QR Generate করুন।",true);return;}
+    fetch(img.src).then(r=>r.blob()).then(b=>downloadBlob("wifi-qr.png",b)).catch(()=>status("g_status","PNG download করা যায়নি।",true));
+  });
+  $("g_copy").addEventListener("click",async()=>{
+    try{const value=generatedWifi||buildWifiString();await copyText(value);status("g_status","Wi-Fi text কপি হয়েছে।");}
+    catch(e){status("g_status",e.message||"কপি করা যায়নি।",true);}
+  });
+  $("g_clear").addEventListener("click",()=>{
+    $("g_ssid").value="";$("g_pass").value="";$("g_auth").value="WPA";$("g_hidden").value="false";
+    $("g_pass").disabled=false;$("g_pass").type="password";$("togglePass").textContent="Show";
+    $("g_qr").removeAttribute("src");$("g_qr").hidden=true;$("g_placeholder").hidden=false;
+    $("g_wifitext").textContent="WIFI:...";generatedWifi="";clearStatus("g_status");
+  });
+
+  /* Tabs and theme */
+  function setTab(which){
+    const gen=which==="gen";
+    $("tabGen").classList.toggle("active",gen);$("tabDec").classList.toggle("active",!gen);
+    $("viewGen").classList.toggle("active",gen);$("viewDec").classList.toggle("active",!gen);
+    if(gen)stopCamera();
+  }
+  $("tabGen").addEventListener("click",()=>setTab("gen"));
+  $("tabDec").addEventListener("click",()=>setTab("dec"));
+  let themeIndex=0;const themes=["Green","Red","Blue"];
+  $("themeBtn").addEventListener("click",()=>{
+    themeIndex=(themeIndex+1)%themes.length;
+    document.body.classList.remove("red","blue");
+    if(themeIndex===1)document.body.classList.add("red");
+    if(themeIndex===2)document.body.classList.add("blue");
+    $("themeBtn").textContent="◉ Theme: "+themes[themeIndex];
+  });
+  $("printBtn").addEventListener("click",()=>window.print());
+
+  /* Wi-Fi QR parser. Escaped separators are preserved. */
+  function unescapeWifiValue(v){return String(v||"").replace(/\\([\\;,:"])/g,"$1");}
+  function parseWifiString(raw){
+    const out={format:"unknown",ssid:"",password:"",security:"",hidden:false,raw:String(raw||"")};
+    const s=String(raw||"").trim();if(!/^WIFI:/i.test(s))return out;
+    out.format="wifi";const body=s.replace(/^WIFI:/i,""),tokens=[];
+    let current="",escaped=false;
+    for(const ch of body){
+      if(escaped){current+=ch;escaped=false;continue;}
+      if(ch==="\\"){current+=ch;escaped=true;continue;}
+      if(ch===";"){tokens.push(current);current="";}else current+=ch;
+    }
+    if(current)tokens.push(current);
+    const map={};
+    for(const token of tokens){const i=token.indexOf(":");if(i<0)continue;map[token.slice(0,i).trim().toUpperCase()]=token.slice(i+1);}
+    const type=(map.T||"").toUpperCase();
+    out.security=type||"—";out.ssid=unescapeWifiValue(map.S||"");
+    out.password=unescapeWifiValue(map.P||"");out.hidden=String(map.H||"").toLowerCase()==="true";
+    if(type==="WPA"||type==="WPA2"||type==="WPA3")out.security="WPA / WPA2 / WPA3";
+    else if(type==="WEP")out.security="WEP";
+    else if(type==="NOPASS"){out.security="Open (No Password)";out.password="";}
+    return out;
+  }
+  function loadHistory(){
+    try{const v=JSON.parse(localStorage.getItem(LS_KEY)||"[]");return Array.isArray(v)?v:[];}
+    catch{return [];}
+  }
+  function saveHistory(list){try{localStorage.setItem(LS_KEY,JSON.stringify(list));}catch(e){status("d_status","Browser storage full বা unavailable।",true);}}
+  function addHistory(item){
+    if(!$("saveHistory").checked)return;
+    const old=loadHistory().filter(x=>x.raw!==item.raw);
+    saveHistory([item,...old].slice(0,40));renderHistory();
+  }
+  function safeText(el,value){el.textContent=value||"—";}
+  function renderDecoded(raw){
+    const parsed=parseWifiString(raw);
+    safeText($("d_raw"),raw||"—");
+    safeText($("d_ssid"),parsed.format==="wifi"?parsed.ssid:"—");
+    safeText($("d_pass"),parsed.format==="wifi"?(parsed.password||"(empty)"):"—");
+    safeText($("d_sec"),parsed.format==="wifi"?parsed.security:"—");
+    safeText($("d_hidden"),parsed.format==="wifi"?(parsed.hidden?"Yes":"No"):"—");
+    const obj={format:parsed.format,ssid:parsed.ssid,password:parsed.password,security:parsed.security,hidden:parsed.hidden,raw:parsed.raw};
+    $("d_json").textContent=JSON.stringify(obj,null,2);
+    lastDecoded={...obj,time:stamp()};
+    if(parsed.format==="wifi")addHistory(lastDecoded);
+    return parsed;
+  }
+  function renderHistory(){
+    const wrap=$("d_history"),list=loadHistory();wrap.replaceChildren();
+    if(!list.length){const empty=document.createElement("div");empty.className="codebox";empty.textContent="No history yet. Decode করলে এখানে দেখা যাবে।";wrap.appendChild(empty);return;}
+    list.forEach((item,index)=>{
+      const card=document.createElement("article");card.className="history-item";
+      const head=document.createElement("div");head.className="history-head";
+      const left=document.createElement("div"),name=document.createElement("strong"),time=document.createElement("div");
+      name.textContent=(item.ssid||"Unknown")+" • "+(item.security||"—");time.className="history-time";time.textContent=item.time||"";
+      left.append(name,time);const hidden=document.createElement("span");hidden.textContent=item.hidden?"Hidden":"";
+      head.append(left,hidden);
+      const raw=document.createElement("div");raw.className="history-raw";raw.textContent=item.raw||"";
+      const actions=document.createElement("div");actions.className="history-actions";
+      [["Load","load"],["Copy","copy"],["Delete","delete"]].forEach(([label,action])=>{
+        const b=document.createElement("button");b.type="button";b.className="btn mini";b.textContent=label;
+        b.addEventListener("click",async()=>{
+          const current=loadHistory(),entry=current[index];if(!entry)return;
+          if(action==="load"){renderDecoded(entry.raw);status("d_status","History থেকে তথ্য লোড হয়েছে।");}
+          if(action==="copy"){try{await copyText(entry.raw);status("d_status","Copied.");}catch(e){status("d_status",e.message,true);}}
+          if(action==="delete"){current.splice(index,1);saveHistory(current);renderHistory();status("d_status","History item মুছে ফেলা হয়েছে।");}
+        });actions.appendChild(b);
+      });
+      card.append(head,raw,actions);wrap.appendChild(card);
+    });
+  }
+  $("saveHistory").addEventListener("change",()=>{
+    if(!$("saveHistory").checked){localStorage.removeItem(LS_KEY);renderHistory();status("d_status","History saving বন্ধ এবং পুরোনো history মুছে ফেলা হয়েছে।");}
+    else status("d_status","History saving চালু হয়েছে।");
+  });
+
+  async function decodeImage(file){
+    if(!window.jsQR)throw new Error("QR decoder library load হয়নি।");
+    const url=URL.createObjectURL(file),img=new Image();
+    try{
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("ছবি খোলা যায়নি।"));img.src=url;});
+      $("d_previewImg").src=url;$("d_previewImg").hidden=false;$("d_previewPlaceholder").hidden=true;
+      $("d_video").style.display="none";
+      const max=1800,scale=Math.min(1,max/img.naturalWidth),w=Math.max(1,Math.floor(img.naturalWidth*scale)),h=Math.max(1,Math.floor(img.naturalHeight*scale));
+      const c=$("work"),ctx=c.getContext("2d",{willReadFrequently:true});c.width=w;c.height=h;ctx.drawImage(img,0,0,w,h);
+      const pixels=ctx.getImageData(0,0,w,h),code=jsQR(pixels.data,w,h,{inversionAttempts:"attemptBoth"});
+      if(!code)throw new Error("QR পাওয়া যায়নি। পরিষ্কার, সম্পূর্ণ QR ছবি ব্যবহার করুন।");
+      return code.data;
+    }finally{URL.revokeObjectURL(url);}
+  }
+  $("d_file").addEventListener("change",()=>{
+    clearStatus("d_status");const f=$("d_file").files[0];if(!f)return;
+    if(!f.type.startsWith("image/")){status("d_status","একটি image file নির্বাচন করুন।",true);return;}
+    const url=URL.createObjectURL(f);$("d_previewImg").src=url;$("d_previewImg").hidden=false;
+    $("d_previewPlaceholder").hidden=true;$("d_video").style.display="none";
+    $("d_previewImg").dataset.tempUrl=url;
+  });
+  $("d_decode").addEventListener("click",async()=>{
+    const file=$("d_file").files[0];if(!file){status("d_status","আগে QR image নির্বাচন করুন।",true);return;}
+    try{status("d_status","QR scan করা হচ্ছে…");const raw=await decodeImage(file),parsed=renderDecoded(raw);
+      status("d_status",parsed.format==="wifi"?"Wi-Fi QR decode সফল হয়েছে।":"QR decode হয়েছে, তবে এটি Wi-Fi QR নয়।",parsed.format!=="wifi");
+    }catch(e){status("d_status",e.message||"Decode failed",true);}
+  });
+
+  function stopCamera(){
+    if(cameraLoopRAF)cancelAnimationFrame(cameraLoopRAF);cameraLoopRAF=null;
+    const video=$("d_video");try{video.pause();}catch{}video.srcObject=null;video.style.display="none";
+    if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+    $("d_camStart").hidden=false;$("d_camStop").hidden=true;
+  }
+  function scanVideo(){
+    const video=$("d_video");if(!cameraStream)return;
+    if(video.readyState>=2){
+      const w=Math.min(1280,video.videoWidth),h=Math.floor(w*video.videoHeight/video.videoWidth);
+      if(w&&h){const c=$("work"),ctx=c.getContext("2d",{willReadFrequently:true});c.width=w;c.height=h;ctx.drawImage(video,0,0,w,h);
+        const p=ctx.getImageData(0,0,w,h),code=jsQR(p.data,w,h,{inversionAttempts:"attemptBoth"});
+        if(code){const parsed=renderDecoded(code.data);status("d_status",parsed.format==="wifi"?"Live scan সফল হয়েছে।":"QR scan হয়েছে; Wi-Fi format নয়।",parsed.format!=="wifi");stopCamera();return;}
+      }
+    }
+    cameraLoopRAF=requestAnimationFrame(scanVideo);
+  }
+  $("d_camStart").addEventListener("click",async()=>{
+    try{
+      if(!navigator.mediaDevices?.getUserMedia)throw new Error("এই browser-এ camera API নেই। HTTPS ব্যবহার করুন।");
+      stopCamera();cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      const video=$("d_video");video.srcObject=cameraStream;video.style.display="block";$("d_previewImg").hidden=true;$("d_previewPlaceholder").hidden=true;
+      await video.play();$("d_camStart").hidden=true;$("d_camStop").hidden=false;
+      status("d_status","Camera চালু হয়েছে। QR কোড ক্যামেরার সামনে ধরুন…");scanVideo();
+    }catch(e){stopCamera();status("d_status",e.message||"Camera চালু করা যায়নি। Permission পরীক্ষা করুন।",true);}
+  });
+  $("d_camStop").addEventListener("click",()=>{stopCamera();status("d_status","Camera বন্ধ হয়েছে।");});
+
+  function currentWifi(){return lastDecoded&&lastDecoded.format==="wifi"?lastDecoded.raw:null;}
+  $("d_autoConnect").addEventListener("click",async()=>{
+    const raw=currentWifi();if(!raw){status("d_status","আগে একটি Wi-Fi QR decode করুন।",true);return;}
+    try{await makeQr(raw,"connectQr",700);$("modal").classList.add("show");}
+    catch(e){status("d_status",e.message,true);}
+  });
+  function closeModal(){$("modal").classList.remove("show");}
+  $("closeModal").addEventListener("click",closeModal);
+  $("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+  $("copyFromModal").addEventListener("click",async()=>{
+    try{await copyText(currentWifi()||"");closeModal();status("d_status","Wi-Fi text কপি হয়েছে।");}
+    catch(e){status("d_status",e.message||"কপি করা যায়নি।",true);}
+  });
+
+  function reportText(){
+    if(!lastDecoded)return "No decoded data.";
+    const x=lastDecoded;
+    return ["WI-FI QR DECODE REPORT","======================",`Time: ${x.time}`,`SSID: ${x.ssid}`,`Password: ${x.password}`,`Security: ${x.security}`,`Hidden: ${x.hidden}`,"","Raw:",x.raw].join("\n");
+  }
+  $("d_copyRaw").addEventListener("click",async()=>{
+    const raw=$("d_raw").textContent;if(!raw||raw==="—"){status("d_status","আগে Decode করুন।",true);return;}
+    try{await copyText(raw);status("d_status","Raw text কপি হয়েছে।");}catch(e){status("d_status",e.message,true);}
+  });
+  $("d_copyWifi").addEventListener("click",async()=>{
+    const raw=currentWifi();if(!raw){status("d_status","Wi-Fi QR data নেই।",true);return;}
+    try{await copyText(raw);status("d_status","Wi-Fi string কপি হয়েছে।");}catch(e){status("d_status",e.message,true);}
+  });
+  $("d_txt").addEventListener("click",()=>{
+    if(!currentWifi()){status("d_status","আগে Wi-Fi QR decode করুন।",true);return;}
+    downloadText("wifi-report.txt",reportText());status("d_status","TXT report download শুরু হয়েছে।");
+  });
+  $("d_png").addEventListener("click",async()=>{
+    if(!lastDecoded){status("d_status","আগে QR decode করুন।",true);return;}
+    try{
+      if(!window.html2canvas)throw new Error("PNG report library load হয়নি।");
+      const canvas=await html2canvas($("reportCard"),{scale:2,backgroundColor:"#07111f",useCORS:true});
+      canvas.toBlob(blob=>{if(blob)downloadBlob("wifi-report.png",blob);else status("d_status","PNG তৈরি হয়নি।",true);},"image/png");
+      status("d_status","PNG report তৈরি হচ্ছে…");
+    }catch(e){status("d_status",e.message||"PNG export failed",true);}
+  });
+  $("d_exportHistory").addEventListener("click",()=>{
+    const list=loadHistory();if(!list.length){status("d_status","History খালি।",true);return;}
+    const body=list.map((x,i)=>[`#${i+1}`,`Time: ${x.time}`,`SSID: ${x.ssid}`,`Password: ${x.password}`,`Security: ${x.security}`,`Hidden: ${x.hidden}`,`Raw: ${x.raw}`,"----------------"].join("\n")).join("\n");
+    downloadText("wifi-history.txt","WI-FI QR HISTORY\n================\n"+body);status("d_status","History TXT export হয়েছে।");
+  });
+  $("d_exportJson").addEventListener("click",()=>{
+    const list=loadHistory();if(!list.length){status("d_status","History খালি।",true);return;}
+    downloadBlob("wifi-history.json",new Blob([JSON.stringify(list,null,2)],{type:"application/json"}));status("d_status","History JSON export হয়েছে।");
+  });
+  $("d_clearHistory").addEventListener("click",()=>{
+    if(!confirm("সব saved Wi-Fi QR history মুছে ফেলবেন?"))return;
+    localStorage.removeItem(LS_KEY);renderHistory();status("d_status","History মুছে ফেলা হয়েছে।");
+  });
+  $("d_clear").addEventListener("click",()=>{
+    stopCamera();$("d_file").value="";$("d_previewImg").removeAttribute("src");$("d_previewImg").hidden=true;
+    $("d_previewPlaceholder").hidden=false;$("d_raw").textContent="—";
+    ["d_ssid","d_pass","d_sec","d_hidden"].forEach(id=>$(id).textContent="—");
+    $("d_json").textContent="{}";lastDecoded=null;clearStatus("d_status");
+  });
+  renderHistory();
+  </script>
+</body>
+</html>
